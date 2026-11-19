@@ -23,6 +23,7 @@
     (mapc #'frame-set-background-mode (frame-list))))
 (blink-cursor-mode -1)
 (set-face-background 'fringe (face-background 'default))
+(menu-bar-mode -1)
 (tool-bar-mode -1)
 
 ;; Full screen
