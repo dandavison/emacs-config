@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t -*-
+
 ;; Conveniences / Annoyances
 (fset 'yes-or-no-p 'y-or-n-p)
 (setq
