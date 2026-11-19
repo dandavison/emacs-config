@@ -1,6 +1,6 @@
 #!/bin/bash
 
-EMACSCLIENT=/Users/dan/bin/emacsclient
+EMACSCLIENT=emacsclient
 
 URL=$1
 URL_SANS_LINE=${URL%:*}

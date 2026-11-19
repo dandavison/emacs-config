@@ -1,6 +1,3 @@
 #!/bin/bash
 
-/opt/homebrew/Cellar/emacs-mac/emacs-26.3-z-mac-7.9/Emacs.app/Contents/MacOS/Emacs.sh \
-    --no-init-file \
-    --load ~/devenv/emacs/emacs-minimal.el \
-    "$@"
+exec emacs --no-init-file --load ~/devenv/emacs/emacs-minimal.el "$@"
