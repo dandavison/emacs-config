@@ -12,6 +12,15 @@
  mac-option-modifier 'meta)
 
 ;; Appearance
+;; Terminal emacs does not detect the terminal background (it assumes dark), so
+;; use the mode last set by `theme'. A running emacs does not follow a later switch.
+(let ((mode-file (expand-file-name "~/devenv/dotfiles/theme-current")))
+  (when (file-readable-p mode-file)
+    (setq frame-background-mode
+          (intern (string-trim (with-temp-buffer
+                                 (insert-file-contents mode-file)
+                                 (buffer-string)))))
+    (mapc #'frame-set-background-mode (frame-list))))
 (blink-cursor-mode -1)
 (set-face-background 'fringe (face-background 'default))
 (tool-bar-mode -1)
