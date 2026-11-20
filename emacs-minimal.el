@@ -40,8 +40,10 @@
 ;; Protobuf
 ;; protobuf-ts-mode.el (MELPA, 2023) and the tree-sitter-proto grammar are
 ;; installed by hand into ~/.emacs.d; nothing in this repo installs them.
+;; Loaded on first visit to a .proto file.
 (add-to-list 'load-path (expand-file-name "~/.emacs.d/lisp"))
-(require 'protobuf-ts-mode nil t)
+(autoload 'protobuf-ts-mode "protobuf-ts-mode" nil t)
+(add-to-list 'auto-mode-alist '("\\.proto\\'" . protobuf-ts-mode))
 
 ;; Full screen
 (setq ns-use-native-fullscreen nil)
