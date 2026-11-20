@@ -26,6 +26,17 @@
 (menu-bar-mode -1)
 (tool-bar-mode -1)
 
+;; Terminal
+;; Terminal emacs ignores the mouse unless it asks the terminal for mouse events.
+(xterm-mouse-mode 1)
+;; Alacritty sends Cmd-S as ESC ~ s (see dotfiles/alacritty/alacritty.toml).
+;; Emacs only decodes that sequence if ESC ~ is not itself bound, so M-~
+;; (not-modified) is unbound. Other Cmd keys arrive as ESC ~ <key>: emacs beeps
+;; and inserts <key>.
+(global-unset-key (kbd "M-~"))
+(define-key input-decode-map "\e~s" [?\s-s])
+(global-set-key [?\s-s] #'save-buffer)
+
 ;; Full screen
 (setq ns-use-native-fullscreen nil)
 (run-with-timer 1 nil 'toggle-frame-fullscreen)
