@@ -37,6 +37,12 @@
 (define-key input-decode-map "\e~s" [?\s-s])
 (global-set-key [?\s-s] #'save-buffer)
 
+;; Protobuf
+;; protobuf-ts-mode.el (MELPA, 2023) and the tree-sitter-proto grammar are
+;; installed by hand into ~/.emacs.d; nothing in this repo installs them.
+(add-to-list 'load-path (expand-file-name "~/.emacs.d/lisp"))
+(require 'protobuf-ts-mode nil t)
+
 ;; Full screen
 (setq ns-use-native-fullscreen nil)
 (run-with-timer 1 nil 'toggle-frame-fullscreen)
