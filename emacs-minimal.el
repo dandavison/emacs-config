@@ -37,10 +37,21 @@
 (define-key input-decode-map "\e~s" [?\s-s])
 (global-set-key [?\s-s] #'save-buffer)
 
-;; Protobuf
-;; protobuf-ts-mode.el (MELPA, 2023) and the tree-sitter-proto grammar are
-;; installed by hand into ~/.emacs.d; nothing in this repo installs them.
-;; Loaded on first visit to a .proto file.
+;; Tree-sitter
+;; Grammars are installed into ~/.emacs.d/tree-sitter by bin/emacs-install-treesit-grammars.
+;; Emacs ships pinned grammar sources for its own *-ts-mode files; proto is added here.
+;; Python and shell use the regex-based python-mode and sh-mode, which need no grammar.
+(with-eval-after-load 'treesit
+  (add-to-list 'treesit-language-source-alist
+               '(proto "https://github.com/coder3101/tree-sitter-proto"
+                       :commit "68a898a1715f1b0fce0d21ae6d1f4e24c60fcb2c")))
+;; Emacs 31 ships markdown-ts-mode without an autoload.
+(autoload 'markdown-ts-mode "markdown-ts-mode" nil t)
+(add-to-list 'auto-mode-alist '("\\.md\\'" . markdown-ts-mode))
+(add-to-list 'auto-mode-alist '("/go\\.mod\\'" . go-mod-ts-mode))
+
+;; protobuf-ts-mode.el (MELPA, 2023) is installed by hand into ~/.emacs.d/lisp;
+;; nothing in this repo installs it. Loaded on first visit to a .proto file.
 (add-to-list 'load-path (expand-file-name "~/.emacs.d/lisp"))
 (autoload 'protobuf-ts-mode "protobuf-ts-mode" nil t)
 (add-to-list 'auto-mode-alist '("\\.proto\\'" . protobuf-ts-mode))

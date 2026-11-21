@@ -1,0 +1,14 @@
+#!/bin/bash
+# Download and compile the tree-sitter grammars that emacs-minimal.el uses into
+# ~/.emacs.d/tree-sitter. Needs git and a C compiler. Re-running reinstalls them.
+set -euo pipefail
+
+exec emacs --batch --no-init-file --load ~/devenv/emacs/emacs-minimal.el --eval '
+(progn
+  (require (quote treesit))
+  (dolist (m (quote (markdown-ts-mode go-ts-mode typescript-ts-mode)))
+    (require m))
+  (dolist (lang (quote (markdown markdown-inline go gomod typescript tsx proto)))
+    (treesit-install-language-grammar lang)
+    (unless (treesit-language-available-p lang)
+      (error "Grammar %s is not available after installing" lang))))'
