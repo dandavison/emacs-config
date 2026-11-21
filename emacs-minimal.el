@@ -45,6 +45,10 @@
 (autoload 'protobuf-ts-mode "protobuf-ts-mode" nil t)
 (add-to-list 'auto-mode-alist '("\\.proto\\'" . protobuf-ts-mode))
 
+;; Git config
+;; Emacs recognizes gitconfig and .gitconfig but not included files such as delta.gitconfig.
+(add-to-list 'auto-mode-alist '("\\.gitconfig\\'" . conf-mode))
+
 ;; Full screen
 (setq ns-use-native-fullscreen nil)
 (run-with-timer 1 nil 'toggle-frame-fullscreen)
