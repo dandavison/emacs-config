@@ -1,0 +1,211 @@
+#!/usr/bin/env -S uv run --script
+#
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""Check that macOS Cmd keys work in terminal emacs running under tmux.
+
+Each check starts `emacs -nw` with emacs-minimal.el inside a tmux server that
+uses ~/.tmux.conf, types into the tmux client the bytes Alacritty sends for the
+Cmd key (see dotfiles/alacritty/alacritty.toml), and inspects the macOS
+clipboard or the saved file.
+
+The system clipboard is saved before the checks and restored after them.
+"""
+
+import fcntl
+import os
+import pty
+import select
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+INIT = Path(__file__).with_name("emacs-minimal.el")
+TMUX_SOCKET = "emacs-terminal-keys-test"
+
+# What Alacritty sends for each key.
+CMD_C = "\x1d"  # when Alacritty has no selection of its own
+CMD_F = "\x1b~f"
+CMD_S = "\x1b~s"
+CMD_X = "\x1b~x"
+CMD_Z = "\x1b~z"
+
+
+def paste(text: str) -> str:
+    """Cmd-V: Alacritty pastes the clipboard as a bracketed paste."""
+    return f"\x1b[200~{text}\x1b[201~"
+
+
+def check_copy(path: Path) -> str | None:
+    path.write_text("hello world\n")
+    pbcopy("")
+    run_emacs(path, ["\x18h", CMD_C])  # C-x h selects the buffer
+    if (got := pbpaste()) != "hello world\n":
+        return f"Cmd-C put {got!r} on the clipboard"
+    return None
+
+
+def check_cut(path: Path) -> str | None:
+    path.write_text("hello world\n")
+    pbcopy("")
+    run_emacs(path, ["\x18h", CMD_X, CMD_S])
+    if (got := pbpaste()) != "hello world\n":
+        return f"Cmd-X put {got!r} on the clipboard"
+    if (got := path.read_text()) != "":
+        return f"Cmd-X left {got!r} in the file"
+    return None
+
+
+def check_paste(path: Path) -> str | None:
+    path.write_text("\n")
+    run_emacs(path, [paste("pasted"), CMD_S])
+    if (got := path.read_text()) != "pasted\n":
+        return f"Cmd-V saved {got!r}"
+    return None
+
+
+def check_yank_from_clipboard(path: Path) -> str | None:
+    path.write_text("\n")
+    pbcopy("from clipboard")
+    run_emacs(path, ["\x19", CMD_S])  # C-y
+    if (got := path.read_text()) != "from clipboard\n":
+        return f"C-y saved {got!r}, not the clipboard contents"
+    return None
+
+
+def check_find(path: Path) -> str | None:
+    path.write_text("hello world again\n")
+    run_emacs(path, [CMD_F, "world", "\r", "\x0b", CMD_S])  # C-k after the match
+    if (got := path.read_text()) != "hello world\n":
+        return f"Cmd-F then C-k saved {got!r}"
+    return None
+
+
+def check_undo(path: Path) -> str | None:
+    path.write_text("\n")
+    run_emacs(path, ["abc", CMD_Z, CMD_S])
+    if (got := path.read_text()) != "\n":
+        return f"typing then Cmd-Z saved {got!r}"
+    return None
+
+
+CHECKS: dict[str, Callable[[Path], str | None]] = {
+    "Cmd-C": check_copy,
+    "Cmd-X": check_cut,
+    "Cmd-V": check_paste,
+    "C-y": check_yank_from_clipboard,
+    "Cmd-F": check_find,
+    "Cmd-Z": check_undo,
+}
+
+
+def main() -> int:
+    saved = pbpaste()
+    failures = []
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            for name, check in CHECKS.items():
+                if (failure := check(Path(d) / "f.txt")) is not None:
+                    failures.append(f"{name}: {failure}")
+    finally:
+        pbcopy(saved)
+    for f in failures:
+        print(f"FAIL {f}")
+    print(f"{len(CHECKS) - len(failures)}/{len(CHECKS)} checks passed")
+    return 1 if failures else 0
+
+
+def run_emacs(path: Path, keys: list[str]) -> None:
+    """Type `keys` into terminal emacs visiting `path`, under tmux."""
+    emacs = (
+        f"emacs -nw -Q -l {INIT}"
+        " --eval \"(remove-hook 'find-file-hook #'dan/record-recent-file)\""
+        f" {path}"
+    )
+    tmux("kill-server")
+    with pty_client(
+        [
+            "tmux",
+            "-L",
+            TMUX_SOCKET,
+            "-f",
+            os.path.expanduser("~/.tmux.conf"),
+            "new-session",
+            emacs,
+        ]
+    ) as master:
+        for k in keys:
+            write(master, k)
+    tmux("kill-server")
+
+
+class pty_client:
+    """A process attached to a pty it owns as its controlling terminal."""
+
+    def __init__(self, argv: list[str], settle: float = 4.0):
+        self.argv, self.settle = argv, settle
+
+    def __enter__(self) -> int:
+        self.master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        self.proc = subprocess.Popen(
+            self.argv,
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            env={**os.environ, "TERM": "xterm-256color"},
+            # macOS gives a new session no controlling terminal until TIOCSCTTY.
+            # This script starts no threads, so preexec_fn is safe here.
+            preexec_fn=lambda: (os.setsid(), fcntl.ioctl(0, termios.TIOCSCTTY, 0)),  # noqa: PLW1509
+        )
+        os.close(slave)
+        drain(self.master, self.settle)
+        return self.master
+
+    def __exit__(self, *_) -> None:
+        self.proc.kill()
+        self.proc.wait()
+        os.close(self.master)
+
+
+def write(fd: int, s: str, settle: float = 0.6) -> None:
+    os.write(fd, s.encode())
+    drain(fd, settle)
+
+
+def drain(fd: int, timeout: float = 1.5) -> str:
+    out, deadline = b"", time.time() + timeout
+    while time.time() < deadline:
+        if not select.select([fd], [], [], 0.2)[0]:
+            continue
+        try:
+            chunk = os.read(fd, 65536)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out, deadline = out + chunk, time.time() + 0.3
+    return out.decode("utf-8", "replace")
+
+
+def pbcopy(text: str) -> None:
+    subprocess.run(["pbcopy"], input=text.encode(), check=True)
+
+
+def pbpaste() -> str:
+    return subprocess.run(["pbpaste"], capture_output=True, check=True).stdout.decode()
+
+
+def tmux(*args: str) -> None:
+    subprocess.run(["tmux", "-L", TMUX_SOCKET, *args], check=False, capture_output=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
