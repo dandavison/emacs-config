@@ -29,13 +29,55 @@
 ;; Terminal
 ;; Terminal emacs ignores the mouse unless it asks the terminal for mouse events.
 (xterm-mouse-mode 1)
-;; Alacritty sends Cmd-S as ESC ~ s (see dotfiles/alacritty/alacritty.toml).
-;; Emacs only decodes that sequence if ESC ~ is not itself bound, so M-~
-;; (not-modified) is unbound. Other Cmd keys arrive as ESC ~ <key>: emacs beeps
-;; and inserts <key>.
+;; macOS Cmd keys. Alacritty sends Cmd-<key> as ESC ~ <key> (see
+;; dotfiles/alacritty/alacritty.toml), decoded here as s-<key>, as GUI emacs
+;; sees Cmd. Emacs only decodes ESC ~ <key> if ESC ~ is not itself bound, so M-~
+;; (not-modified) is unbound. Cmd-V needs no binding: Alacritty pastes as a
+;; bracketed paste. test-terminal-keys checks these.
 (global-unset-key (kbd "M-~"))
-(define-key input-decode-map "\e~s" [?\s-s])
-(global-set-key [?\s-s] #'save-buffer)
+(dolist (key (string-to-list "afgGsxzZ"))
+  (define-key input-decode-map (string ?\e ?~ key)
+              (vector (event-convert-list (list 'super key)))))
+(global-set-key (kbd "s-a") #'mark-whole-buffer)
+(global-set-key (kbd "s-f") #'isearch-forward)
+(global-set-key (kbd "s-g") #'isearch-repeat-forward)
+(global-set-key (kbd "s-G") #'isearch-repeat-backward)
+(global-set-key (kbd "s-s") #'save-buffer)
+(global-set-key (kbd "s-x") #'dan/cut)
+(global-set-key (kbd "s-z") #'undo)
+(global-set-key (kbd "s-Z") #'undo-redo)
+(define-key isearch-mode-map (kbd "s-f") #'isearch-repeat-forward)
+(define-key isearch-mode-map (kbd "s-g") #'isearch-repeat-forward)
+(define-key isearch-mode-map (kbd "s-G") #'isearch-repeat-backward)
+;; Cmd-C arrives as C-] (abort-recursive-edit by default) when Alacritty has no
+;; selection of its own, so a real C-] also copies.
+(global-set-key (kbd "C-]") #'dan/copy)
+
+(defun dan/copy ()
+  "Copy the region; do nothing when there is no active region."
+  (interactive)
+  (when (use-region-p)
+    (kill-ring-save (region-beginning) (region-end))))
+
+(defun dan/cut ()
+  "Cut the region; do nothing when there is no active region."
+  (interactive)
+  (when (use-region-p)
+    (kill-region (region-beginning) (region-end))))
+
+;; Share the kill ring with the macOS clipboard. pbcopy rather than OSC 52,
+;; because tmux's default `set-clipboard external` ignores OSC 52 from programs.
+(setq interprogram-cut-function
+      (lambda (text)
+        (let* ((process-connection-type nil)
+               (proc (start-process "pbcopy" nil "pbcopy")))
+          (process-send-string proc text)
+          (process-send-eof proc)))
+      interprogram-paste-function
+      (lambda ()
+        (let ((text (shell-command-to-string "pbpaste")))
+          (unless (or (string-empty-p text) (equal text (car kill-ring)))
+            text))))
 
 ;; Tree-sitter
 ;; Grammars are installed into ~/.emacs.d/tree-sitter by bin/emacs-install-treesit-grammars.
