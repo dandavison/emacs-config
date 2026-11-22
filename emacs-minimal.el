@@ -90,6 +90,10 @@
 ;; Emacs 31 ships markdown-ts-mode without an autoload.
 (autoload 'markdown-ts-mode "markdown-ts-mode" nil t)
 (add-to-list 'auto-mode-alist '("\\.md\\'" . markdown-ts-mode))
+;; markdown-ts-mode binds M-<left>/M-<right> to promote/demote; keep them moving by word.
+(with-eval-after-load 'markdown-ts-mode
+  (keymap-unset markdown-ts-mode-map "M-<left>" t)
+  (keymap-unset markdown-ts-mode-map "M-<right>" t))
 (add-to-list 'auto-mode-alist '("/go\\.mod\\'" . go-mod-ts-mode))
 
 ;; protobuf-ts-mode.el (MELPA, 2023) is installed by hand into ~/.emacs.d/lisp;
