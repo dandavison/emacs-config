@@ -4,6 +4,8 @@
 (fset 'yes-or-no-p 'y-or-n-p)
 (setq
  make-backup-files nil
+ auto-save-default nil
+ auto-save-list-file-prefix nil
  create-lockfiles nil
  ring-bell-function (lambda nil nil)
  save-silently t
@@ -25,6 +27,7 @@
 (set-face-background 'fringe (face-background 'default))
 (menu-bar-mode -1)
 (tool-bar-mode -1)
+(setq fill-column 100)
 
 ;; Terminal
 ;; Terminal emacs ignores the mouse unless it asks the terminal for mouse events.
