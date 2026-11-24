@@ -121,5 +121,8 @@
                 (expand-file-name "~/.config/micro/recent-files") 'append 'silent))
 (add-hook 'find-file-hook #'dan/record-recent-file)
 
+;; Fuzzy completion in vertical lists for files, buffers, commands etc.
+(fido-vertical-mode 1)
+
 ;; Keys
 (keymap-global-set "C-x d" #'dired-jump)
