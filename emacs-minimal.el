@@ -120,3 +120,6 @@
   (write-region (concat buffer-file-name "\n") nil
                 (expand-file-name "~/.config/micro/recent-files") 'append 'silent))
 (add-hook 'find-file-hook #'dan/record-recent-file)
+
+;; Keys
+(keymap-global-set "C-x d" #'dired-jump)
