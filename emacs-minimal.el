@@ -27,7 +27,7 @@
 (set-face-background 'fringe (face-background 'default))
 (menu-bar-mode -1)
 (tool-bar-mode -1)
-(setq fill-column 100)
+(setq-default fill-column 100)
 
 ;; Terminal
 ;; Terminal emacs ignores the mouse unless it asks the terminal for mouse events.
