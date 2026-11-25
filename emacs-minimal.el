@@ -131,3 +131,6 @@
 ;; Keys
 (keymap-global-set "C-x d" #'dired-jump)
 (keymap-global-set "M-RET" #'delete-other-windows)
+(with-eval-after-load 'dired
+  (keymap-set dired-mode-map "<left>" #'dired-up-directory)
+  (keymap-set dired-mode-map "<right>" #'dired-find-file))
