@@ -1,8 +1,10 @@
 ;; -*- lexical-binding: t -*-
 
 ;; Conveniences / Annoyances
-(fset 'yes-or-no-p 'y-or-n-p)
 (setq
+ use-short-answers t
+ compilation-ask-about-save nil
+ kill-read-only-ok t
  make-backup-files nil
  auto-save-default nil
  auto-save-list-file-prefix nil
@@ -12,6 +14,8 @@
  vc-follow-symlinks t
  mac-command-modifier 'super
  mac-option-modifier 'meta)
+(dolist (cmd '(downcase-region upcase-region narrow-to-region list-timers dired-find-alternate-file))
+  (put cmd 'disabled nil))
 
 ;; Appearance
 ;; Terminal emacs does not detect the terminal background (it assumes dark), so
