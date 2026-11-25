@@ -130,3 +130,4 @@
 
 ;; Keys
 (keymap-global-set "C-x d" #'dired-jump)
+(keymap-global-set "M-RET" #'delete-other-windows)
