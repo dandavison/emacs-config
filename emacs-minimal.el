@@ -128,7 +128,18 @@
 ;; Fuzzy completion in vertical lists for files, buffers, commands etc.
 (fido-vertical-mode 1)
 
+;; Projects
+;; Treat a git submodule as its own project rather than part of the parent repo.
+(setq project-vc-merge-submodules nil)
+(defun dan/find-file-dwim ()
+  "Fuzzy-find a file in the current project, or find a file normally outside one."
+  (interactive)
+  (if (project-current)
+      (project-find-file)
+    (call-interactively #'find-file)))
+
 ;; Keys
+(keymap-global-set "C-x C-f" #'dan/find-file-dwim)
 (keymap-global-set "C-x d" #'dired-jump)
 (keymap-global-set "M-RET" #'delete-other-windows)
 (setq dired-kill-when-opening-new-dired-buffer t)
