@@ -17,6 +17,50 @@
 (dolist (cmd '(downcase-region upcase-region narrow-to-region list-timers dired-find-alternate-file))
   (put cmd 'disabled nil))
 
+;; Never ask for confirmation. Unsaved edits are discarded without warning.
+(setq
+ confirm-kill-processes nil
+ confirm-nonexistent-file-or-buffer nil
+ large-file-warning-threshold nil
+ enable-local-variables :safe ; apply safe file-local variables, ignore the rest without asking
+ dired-deletion-confirmer (lambda (&rest _) t)
+ dired-recursive-deletes 'always
+ dired-recursive-copies 'always
+ dired-clean-confirm-killing-deleted-buffers nil
+ dired-confirm-shell-command nil)
+(setq kill-buffer-query-functions
+      (delq 'process-kill-buffer-query-function kill-buffer-query-functions))
+(advice-add 'revert-buffer :filter-args
+            (lambda (args) (list (car args) t (nth 2 args))))
+;; kill-buffer--possibly-save is internal, so this may break in a future Emacs.
+(advice-add 'kill-buffer--possibly-save :override (lambda (_buffer) t))
+(keymap-global-set "C-x C-c" #'kill-emacs)
+
+;; The file on disk always wins over the buffer.
+;; global-auto-revert-mode reloads unmodified buffers when their file changes. It ignores
+;; modified buffers, so a timer reloads those every second, discarding unsaved edits. If you
+;; start editing an unmodified buffer whose file changed before either has reloaded it, the
+;; keystroke is dropped and the buffer is reloaded, instead of Emacs asking what to do.
+(setq auto-revert-verbose nil)
+(global-auto-revert-mode 1)
+(defun dan/revert-buffer-from-disk (buffer)
+  (with-current-buffer buffer
+    (revert-buffer t t t)
+    (message "Reloaded %s from disk" (buffer-name))))
+(defun dan/revert-modified-buffers-changed-on-disk ()
+  (dolist (buffer (buffer-list))
+    (let ((file (buffer-file-name buffer)))
+      (when (and file
+                 (buffer-modified-p buffer)
+                 (file-exists-p file)
+                 (not (verify-visited-file-modtime buffer)))
+        (dan/revert-buffer-from-disk buffer)))))
+(run-with-timer 1 1 #'dan/revert-modified-buffers-changed-on-disk)
+(advice-add 'ask-user-about-supersession-threat :override
+            (lambda (_filename)
+              (run-at-time 0 nil #'dan/revert-buffer-from-disk (current-buffer))
+              (signal 'file-supersession (list "File changed on disk; reloading"))))
+
 ;; Appearance
 ;; Terminal emacs does not detect the terminal background (it assumes dark), so
 ;; use the mode last set by `theme'. A running emacs does not follow a later switch.
