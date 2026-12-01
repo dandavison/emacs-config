@@ -175,10 +175,11 @@
 ;; Projects
 ;; Treat a git submodule as its own project rather than part of the parent repo.
 (setq project-vc-merge-submodules nil)
-(defun dan/find-file-dwim ()
-  "Fuzzy-find a file in the current project, or find a file normally outside one."
-  (interactive)
-  (if (project-current)
+(defun dan/find-file-dwim (arg)
+  "Fuzzy-find a file in the current project, or find a file normally outside one.
+With a prefix argument, find a file normally."
+  (interactive "P")
+  (if (and (not arg) (project-current))
       (project-find-file)
     (call-interactively #'find-file)))
 
