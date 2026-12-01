@@ -172,6 +172,10 @@
 ;; Fuzzy completion in vertical lists for files, buffers, commands etc.
 (fido-vertical-mode 1)
 
+;; Modes
+;; Scripts with a `#!/usr/bin/env -S uv run --script' line are Python.
+(add-to-list 'interpreter-mode-alist '("uv" . python-mode))
+
 ;; Projects
 ;; Treat a git submodule as its own project rather than part of the parent repo.
 (setq project-vc-merge-submodules nil)
