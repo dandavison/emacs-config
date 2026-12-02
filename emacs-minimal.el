@@ -37,29 +37,43 @@
 (keymap-global-set "C-x C-c" #'kill-emacs)
 
 ;; The file on disk always wins over the buffer.
-;; global-auto-revert-mode reloads unmodified buffers when their file changes. It ignores
-;; modified buffers, so a timer reloads those every second, discarding unsaved edits. If you
-;; start editing an unmodified buffer whose file changed before either has reloaded it, the
-;; keystroke is dropped and the buffer is reloaded, instead of Emacs asking what to do.
-(setq auto-revert-verbose nil)
+;; Ten times a second, every buffer whose file changed on disk is reloaded, discarding unsaved
+;; edits. If you start editing an unmodified buffer whose file changed before that check has
+;; reloaded it, the keystroke is dropped and the buffer is reloaded, instead of Emacs asking
+;; what to do. A buffer whose file was deleted is left as it is.
+;; global-auto-revert-mode only matters here for non-file buffers such as dired, which it
+;; refreshes every second. Polling at 0.1s like the file check costs ~2.5% CPU per idle Emacs.
+(setq auto-revert-verbose nil
+      auto-revert-interval 1
+      global-auto-revert-non-file-buffers t
+      dired-auto-revert-buffer t)
 (global-auto-revert-mode 1)
 (defun dan/revert-buffer-from-disk (buffer)
   (with-current-buffer buffer
     (revert-buffer t t t)
     (message "Reloaded %s from disk" (buffer-name))))
-(defun dan/revert-modified-buffers-changed-on-disk ()
+(defun dan/revert-buffers-changed-on-disk ()
   (dolist (buffer (buffer-list))
     (let ((file (buffer-file-name buffer)))
       (when (and file
-                 (buffer-modified-p buffer)
                  (file-exists-p file)
                  (not (verify-visited-file-modtime buffer)))
         (dan/revert-buffer-from-disk buffer)))))
-(run-with-timer 1 1 #'dan/revert-modified-buffers-changed-on-disk)
+(run-with-timer 0.1 0.1 #'dan/revert-buffers-changed-on-disk)
 (advice-add 'ask-user-about-supersession-threat :override
             (lambda (_filename)
               (run-at-time 0 nil #'dan/revert-buffer-from-disk (current-buffer))
               (signal 'file-supersession (list "File changed on disk; reloading"))))
+
+;; Editing defaults
+(setq-default indent-tabs-mode nil
+              tab-width 4)
+(setq
+ inhibit-startup-message t
+ initial-scratch-message nil
+ sentence-end-double-space nil
+ uniquify-min-dir-content 1
+ compilation-read-command nil)
 
 ;; Appearance
 ;; Terminal emacs does not detect the terminal background (it assumes dark), so
