@@ -37,32 +37,51 @@
 (keymap-global-set "C-x C-c" #'kill-emacs)
 
 ;; The file on disk always wins over the buffer.
-;; Ten times a second, every buffer whose file changed on disk is reloaded, discarding unsaved
-;; edits. If you start editing an unmodified buffer whose file changed before that check has
-;; reloaded it, the keystroke is dropped and the buffer is reloaded, instead of Emacs asking
-;; what to do. A buffer whose file was deleted is left as it is.
-;; global-auto-revert-mode only matters here for non-file buffers such as dired, which it
-;; refreshes every second. Polling at 0.1s like the file check costs ~2.5% CPU per idle Emacs.
+;; global-auto-revert-mode reloads a buffer when the OS (kqueue on macOS) reports that its file
+;; changed. It normally skips buffers with unsaved edits; the stale function below makes it
+;; reload those too, discarding the edits. If you start editing a buffer whose file changed
+;; before it has been reloaded, the keystroke is dropped and the buffer is reloaded, instead of
+;; Emacs asking what to do. A buffer whose file was deleted is left as it is.
+;; There is no polling, so idle Emacs uses no CPU, except that auto-revert polls every 5s for
+;; the file of a buffer whose file was deleted. Dired buffers do not update live; they refresh
+;; when you revisit them.
 (setq auto-revert-verbose nil
-      auto-revert-interval 1
-      global-auto-revert-non-file-buffers t
+      auto-revert-avoid-polling t
+      global-auto-revert-non-file-buffers nil
       dired-auto-revert-buffer t)
+(setq-default buffer-stale-function
+              (lambda (&optional _noconfirm)
+                (and buffer-file-name
+                     (file-exists-p buffer-file-name)
+                     (not (verify-visited-file-modtime)))))
 (global-auto-revert-mode 1)
-(defun dan/revert-buffer-from-disk (buffer)
-  (with-current-buffer buffer
-    (revert-buffer t t t)
-    (message "Reloaded %s from disk" (buffer-name))))
-(defun dan/revert-buffers-changed-on-disk ()
-  (dolist (buffer (buffer-list))
-    (let ((file (buffer-file-name buffer)))
-      (when (and file
-                 (file-exists-p file)
-                 (not (verify-visited-file-modtime buffer)))
-        (dan/revert-buffer-from-disk buffer)))))
-(run-with-timer 0.1 0.1 #'dan/revert-buffers-changed-on-disk)
+;; Watch a file as soon as it is opened. Otherwise the watch is added on the next pass of
+;; auto-revert's timer, up to `auto-revert-interval' (5s) later, and changes before then are missed.
+(add-hook 'find-file-hook (lambda () (auto-revert-buffer (current-buffer))) 90)
+;; After a change event auto-revert waits this long before reloading. The default is 2.5s.
+;; This is an internal constant, so this may break in a future Emacs.
+(with-eval-after-load 'autorevert (setq auto-revert--lockout-interval 0.1))
+;; Git and many editors replace a file rather than writing into it. The watch is on the old
+;; file, so it stops, and auto-revert falls back to polling every 5s until the next timer pass.
+;; Instead, watch the new file and reload immediately, retrying for up to 1s while the file
+;; does not exist yet. If it still does not exist, auto-revert polls for it every 5s.
+(defun dan/auto-revert-rewatch (buffer tries)
+  (when (and (buffer-live-p buffer) (buffer-file-name buffer))
+    (if (file-exists-p (buffer-file-name buffer))
+        (auto-revert-buffer buffer)
+      (when (> tries 0)
+        (run-with-timer 0.1 nil #'dan/auto-revert-rewatch buffer (1- tries))))))
+(advice-add 'auto-revert-notify-handler :after
+            (lambda (event)
+              (when (eq (nth 1 event) 'stopped)
+                (dolist (buffer (buffer-list))
+                  (when (equal (buffer-file-name buffer) (nth 2 event))
+                    (dan/auto-revert-rewatch buffer 10))))))
 (advice-add 'ask-user-about-supersession-threat :override
             (lambda (_filename)
-              (run-at-time 0 nil #'dan/revert-buffer-from-disk (current-buffer))
+              (run-at-time 0 nil (lambda (buffer)
+                                   (with-current-buffer buffer (revert-buffer t t t)))
+                           (current-buffer))
               (signal 'file-supersession (list "File changed on disk; reloading"))))
 
 ;; Editing defaults
