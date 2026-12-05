@@ -223,6 +223,20 @@ With a prefix argument, find a file normally."
 
 ;; Keys
 (keymap-global-set "C-x C-f" #'dan/find-file-dwim)
+
+;; Alacritty sends Cmd-F, Cmd-G and Cmd-Shift-G as ESC ~ f, ESC ~ g and ESC ~ G, which Emacs
+;; reads as M-~ followed by the letter. Same as micro: find, find next, find previous.
+(defvar-keymap dan/cmd-map
+  "f" #'isearch-forward
+  "g" #'isearch-repeat-forward
+  "G" #'isearch-repeat-backward)
+(keymap-global-set "M-~" dan/cmd-map)
+(defvar-keymap dan/cmd-isearch-map
+  "f" #'isearch-repeat-forward
+  "g" #'isearch-repeat-forward
+  "G" #'isearch-repeat-backward)
+(with-eval-after-load 'isearch
+  (keymap-set isearch-mode-map "M-~" dan/cmd-isearch-map))
 (keymap-global-set "C-x d" #'dired-jump)
 (keymap-global-set "M-RET" #'delete-other-windows)
 (setq dired-kill-when-opening-new-dired-buffer t)
